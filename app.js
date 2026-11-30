@@ -153,6 +153,8 @@ function boot() {
     scheduleRenderAll();
   });
   onSnapshot(sessionRef, (snap) => {
+    // once a round is over, the next one starts from this month's mode again
+    if (session && !snap.exists()) pickModeByHand = false;
     session = snap.exists() ? snap.data() : null;
     maybeResolve();
     renderRound();
@@ -502,7 +504,14 @@ function renderMembers() {
 
 // ---------- round ----------
 const pickUnchecked = new Set();   // members unticked on the start screen
-let pickMode = "通常モード";        // mode chosen on the start screen
+// The mode offered when starting a round follows the calendar: November 2026 is a 男気モード
+// month, and from there the two modes take turns month by month (December 通常, January 男気, …).
+function monthMode(d = new Date()) {
+  const n = (d.getFullYear() - 2026) * 12 + (d.getMonth() - 10);   // months since November 2026
+  return n % 2 === 0 ? "男気モード" : "通常モード";
+}
+let pickMode = monthMode();        // mode shown on the start screen
+let pickModeByHand = false;        // someone tapped a mode: keep it for the round about to start
 function renderRound() {
   const el = document.getElementById("round");
   const note = document.getElementById("round-note");
@@ -514,7 +523,9 @@ function renderRound() {
       el.innerHTML = '<div class="status-msg">対戦を始めるにはログインしてください。</div>';
       return;
     }
+    if (!pickModeByHand) pickMode = monthMode();   // follows the date, even if the page stays open over midnight
     const otokoPicked = pickMode === "男気モード";
+    const thisMonth = `今月（${new Date().getMonth() + 1}月）は${monthMode()}の月です`;
     el.innerHTML = `
       <div class="participant-pick" id="pPick">
         ${activeIds.map((id) => `<label class="chk"><input type="checkbox" value="${id}" ${pickUnchecked.has(id) ? "" : "checked"}> ${esc(members[id].name)}</label>`).join("")}
@@ -524,6 +535,7 @@ function renderRound() {
         <button class="btn ghost mode-normal ${otokoPicked ? "" : "on"}" data-mode="通常モード" id="modeA">通常モード</button>
         <button class="btn ghost mode-otoko ${otokoPicked ? "on" : ""}" data-mode="男気モード" id="modeB">男気モード</button>
       </div>
+      <div class="sec-note" style="margin-bottom:4px">${thisMonth}</div>
       <div class="sec-note" id="modeNote" style="margin-bottom:14px">${otokoPicked ? "通常と逆に、じゃんけんに勝った人が負けです" : "じゃんけんに負けた人が負けです"}</div>
       <button class="btn" id="btnStart" style="width:100%">対戦を始める</button>
       <div id="secretPreview"></div>`;
@@ -551,14 +563,14 @@ function renderRound() {
     });
     updatePreview();
     document.getElementById("modeA").onclick = () => {
-      mode = pickMode = "通常モード";
+      mode = pickMode = "通常モード"; pickModeByHand = true;
       document.getElementById("modeA").classList.add("on");
       document.getElementById("modeB").classList.remove("on");
       modeNote.textContent = "じゃんけんに負けた人が負けです";
       updatePreview();
     };
     document.getElementById("modeB").onclick = () => {
-      mode = pickMode = "男気モード";
+      mode = pickMode = "男気モード"; pickModeByHand = true;
       document.getElementById("modeB").classList.add("on");
       document.getElementById("modeA").classList.remove("on");
       modeNote.textContent = "通常と逆に、じゃんけんに勝った人が負けです";
