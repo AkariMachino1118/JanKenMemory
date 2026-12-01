@@ -1772,7 +1772,7 @@ function renderTitles() {
   if (!rows.length) { el.innerHTML = '<div class="empty">まだ記録がありません</div>'; return; }
   el.innerHTML = rows.map(([icon, title, b, unit]) => `<div class="title-row">
       <span class="icon">${icon}</span>
-      <div class="body"><div class="t">${title}</div><div class="who">${b.who.slice(0, 3).join("、")}${b.who.length > 3 ? ` ほか${b.who.length - 3}` : ""}</div></div>
+      <div class="body"><div class="t">${title}</div><div class="who">${b.who.join("、")}</div></div>
       <span class="val">${b.v.toLocaleString()}<span class="unit">${unit}</span></span>
     </div>`).join("");
 }
