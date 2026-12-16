@@ -1845,6 +1845,19 @@ function renderRecords() {
     const on = box.querySelector("[data-editmode].on");
     if (on) pickedMode[on.dataset.rid] = on.dataset.editmode;
   });
+  // each member's run of rounds without a loss, up to and including this one: counted like the
+  // 「最長連続負けなし」 title (rounds they took part in, within the season / mode listed;
+  // sitting one out doesn't end it). Guest seats are shared by different people, so they get none.
+  const safeAt = {};
+  const safeRun = {};
+  recs.forEach((r) => {
+    safeAt[r.id] = {};
+    if (!r.loserId) return;
+    r.participantIds.forEach((id) => {
+      safeRun[id] = id === r.loserId ? 0 : (safeRun[id] || 0) + 1;
+      if (!isGuest(id)) safeAt[r.id][id] = safeRun[id];
+    });
+  });
   const rowHtml = (r) => {
     const { label, wd } = recDay(r);
     const open = openRecs.has(r.id) || openEdits.has(r.id);
@@ -1856,6 +1869,7 @@ function renderRecords() {
       return `<div class="hand-chip ${isLose ? "lose" : ""}">
         <span class="who"><span class="dot" style="width:6px;height:6px;background:${colorVar(id)}"></span>${esc(recName(r, id))}</span>
         <span class="hand">${h}</span>
+        ${safeAt[r.id][id] ? `<span class="nth">🛡️${safeAt[r.id][id]}試合連続負けなし</span>` : ""}
         <span class="tag">${isLose ? "敗" : ""}</span>
         ${amt ? `<span class="tag" style="color:${amt > 0 ? "var(--good)" : "var(--bad)"}">${amt > 0 ? "+" : ""}${amt.toLocaleString()}円</span>` : ""}
       </div>`;
