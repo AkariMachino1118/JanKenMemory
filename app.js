@@ -2121,7 +2121,7 @@ const ACHS = [
     ["win3", "✌️", "波に乗る", "じゃんけんで3連勝する（1投ずつ数え、あいこは数えません。勝ち抜けも1勝）", true],
     ["win5", "🌊", "快進撃", "じゃんけんで5連勝する", true],
     ["win7", "⚔️", "無双", "じゃんけんで7連勝する", true],
-    ["first-out", "🚀", "一抜け", "3人以上の対戦で、1投目に自分だけ抜ける", true],
+    ["first-out", "🚀", "一抜け", "3人以上の対戦で、最初に勝負がついた投球で自分だけ抜ける（あいこは数えない）", true],
     ["escape", "😮‍💨", "土壇場の生還", "3人以上の対戦で、先に抜けた人がいる中、最後の決着まで残って負けを免れる", true],
     ["plus10", "💰", "貯金王", "通算の貯金が+10ptに届く"],
   ]],
@@ -2251,17 +2251,17 @@ function computeAchievements() {
     });
     const memo = memoKey(r.memo);
     if (memo) MEMO_ACHS.forEach(([key, word]) => { if (memo.includes(word)) award(key, r.loserId, date); });
-    // 一抜け: the first pitch splits three or more throwers and exactly one of them gets out
-    const first = ps[0] && pitchThrowers(ps[0]).filter(([id]) => r.participantIds.includes(id));
-    if (first && first.length >= 3) {
-      const types = new Set(first.map(([, h]) => h));
-      if (types.size === 2) {
-        const [t1, t2] = [...types];
-        const winType = BEATS[t1] === t2 ? t1 : t2;
-        const stayType = r.mode === "男気モード" ? winType : (winType === t1 ? t2 : t1);
-        const gone = first.filter(([, h]) => h !== stayType);
-        if (gone.length === 1) award("first-out", gone[0][0], date);
-      }
+    // 一抜け: the first pitch that isn't a draw splits three or more throwers and exactly one of
+    // them gets out (draws before it don't matter)
+    const decided = ps
+      .map((p) => pitchThrowers(p).filter(([id]) => r.participantIds.includes(id)))
+      .find((t) => new Set(t.map(([, h]) => h)).size === 2);
+    if (decided && decided.length >= 3) {
+      const [t1, t2] = [...new Set(decided.map(([, h]) => h))];
+      const winType = BEATS[t1] === t2 ? t1 : t2;
+      const stayType = r.mode === "男気モード" ? winType : (winType === t1 ? t2 : t1);
+      const gone = decided.filter(([, h]) => h !== stayType);
+      if (gone.length === 1) award("first-out", gone[0][0], date);
     }
   }
   return got;
