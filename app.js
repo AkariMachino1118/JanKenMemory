@@ -1869,7 +1869,7 @@ function renderRecords() {
       return `<div class="hand-chip ${isLose ? "lose" : ""}">
         <span class="who"><span class="dot" style="width:6px;height:6px;background:${colorVar(id)}"></span>${esc(recName(r, id))}</span>
         <span class="hand">${h}</span>
-        ${safeAt[r.id][id] ? `<span class="nth">🛡️${safeAt[r.id][id]}連続負けなし</span>` : ""}
+        ${safeAt[r.id][id] ? `<span class="nth">🛡️${safeAt[r.id][id]}試合連続負けなし</span>` : ""}
         <span class="tag">${isLose ? "敗" : ""}</span>
         ${amt ? `<span class="tag" style="color:${amt > 0 ? "var(--good)" : "var(--bad)"}">${amt > 0 ? "+" : ""}${amt.toLocaleString()}円</span>` : ""}
       </div>`;
