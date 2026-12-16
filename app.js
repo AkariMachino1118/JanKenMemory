@@ -707,6 +707,18 @@ function pitchOutcome(pitch, id) {
   return BEATS[mine] === other ? "won" : "lost";
 }
 
+// Janken won in a row, counted one pitch at a time: a pitch whose hand beat the other is one
+// win (in 通常モード that is getting out, in 男気モード staying in — 「勝ち抜く」 either way),
+// a pitch lost ends the run, and a draw neither adds to it nor ends it.
+function eachPitchOutcome(r, fn) {
+  for (const p of r.pitches || []) {
+    for (const id of r.participantIds || []) {
+      const o = pitchOutcome(p, id);
+      if (o) fn(id, o);
+    }
+  }
+}
+
 function othersMajority(pitch, id) {
   const c = {};
   pitchThrowers(pitch).forEach(([pid, h]) => { if (pid !== id) c[h] = (c[h] || 0) + 1; });
@@ -1734,9 +1746,9 @@ function renderTitles() {
   const best = () => ({ v: 0, who: [] });
   const offer = (b, v, who) => { if (v > b.v) { b.v = v; b.who = [who]; } else if (v === b.v && v > 0 && !b.who.includes(who)) b.who.push(who); };
 
-  const loseStreak = best(), safeStreak = best(), dayLosses = best(), oneShot = best();
+  const loseStreak = best(), safeStreak = best(), winStreak = best(), dayLosses = best(), oneShot = best();
   const longest = best(), draws = best(), priciest = best();
-  const loseRun = {}, safeRun = {}, perDay = {}, oneShots = {};
+  const loseRun = {}, safeRun = {}, winRun = {}, perDay = {}, oneShots = {};
   for (const r of recs) {
     const named = !isGuest(r.loserId);   // guests hold no personal titles
     // streaks run over the rounds each person took part in; sitting one out doesn't end them
@@ -1747,6 +1759,11 @@ function renderTitles() {
       safeRun[id] = id === r.loserId ? 0 : (safeRun[id] || 0) + 1;
       if (!isGuest(id)) offer(safeStreak, safeRun[id], name(id));
     }
+    eachPitchOutcome(r, (id, o) => {
+      if (o === "draw") return;
+      winRun[id] = o === "won" ? (winRun[id] || 0) + 1 : 0;
+      if (!isGuest(id)) offer(winStreak, winRun[id], name(id));
+    });
     const k = `${r.dateISO}|${r.loserId}`;
     perDay[k] = (perDay[k] || 0) + 1;
     if (named) offer(dayLosses, perDay[k], `${name(r.loserId)}（${day(r.dateISO)}）`);
@@ -1763,6 +1780,7 @@ function renderTitles() {
   const rows = [
     ["🔥", "最長連敗", loseStreak, "連敗", 2],
     ["🛡️", "最長連続負けなし", safeStreak, "戦", 2],
+    ["✊", "最長連勝（1投ごと）", winStreak, "連勝", 2],
     ["⚡", "一発負け最多", oneShot, "回", 1],
     ["😱", "1日の最多負け", dayLosses, "敗", 2],
     ["🥊", "最長の対戦", longest, "投", 2],
@@ -2100,6 +2118,9 @@ const ACHS = [
     ["safe5", "🛡️", "鉄壁", "5戦連続で負けなし（参加した対戦で数えます）", true],
     ["safe10", "🏰", "難攻不落", "10戦連続で負けなし", true],
     ["safe15", "👑", "無敵", "15戦連続で負けなし", true],
+    ["win3", "✌️", "波に乗る", "じゃんけんで3連勝する（1投ずつ数え、あいこは数えません。勝ち抜けも1勝）", true],
+    ["win5", "🌊", "快進撃", "じゃんけんで5連勝する", true],
+    ["win7", "⚔️", "無双", "じゃんけんで7連勝する", true],
     ["first-out", "🚀", "一抜け", "3人以上の対戦で、1投目に自分だけ抜ける", true],
     ["escape", "😮‍💨", "土壇場の生還", "3人以上の対戦で、先に抜けた人がいる中、最後の決着まで残って負けを免れる", true],
     ["plus10", "💰", "貯金王", "通算の貯金が+10ptに届く"],
@@ -2222,6 +2243,12 @@ function computeAchievements() {
         [3000, 10000, 30000].forEach((v) => once("got" + v, id, date, s.received >= v));
       }
     }
+    eachPitchOutcome(r, (id, o) => {
+      const s = st[id];
+      if (!s || o === "draw") return;
+      s.winRun = o === "won" ? (s.winRun || 0) + 1 : 0;
+      if ([3, 5, 7].includes(s.winRun)) award("win" + s.winRun, id, date);
+    });
     const memo = memoKey(r.memo);
     if (memo) MEMO_ACHS.forEach(([key, word]) => { if (memo.includes(word)) award(key, r.loserId, date); });
     // 一抜け: the first pitch splits three or more throwers and exactly one of them gets out
