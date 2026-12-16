@@ -1845,6 +1845,18 @@ function renderRecords() {
     const on = box.querySelector("[data-editmode].on");
     if (on) pickedMode[on.dataset.rid] = on.dataset.editmode;
   });
+  // how many rounds each member had played up to and including this one, counted within the
+  // season / mode being listed (guest seats are shared by different people, so they get none)
+  const nth = {};
+  const played = {};
+  recs.forEach((r) => {
+    nth[r.id] = {};
+    r.participantIds.forEach((id) => {
+      if (isGuest(id)) return;
+      played[id] = (played[id] || 0) + 1;
+      nth[r.id][id] = played[id];
+    });
+  });
   const rowHtml = (r) => {
     const { label, wd } = recDay(r);
     const open = openRecs.has(r.id) || openEdits.has(r.id);
@@ -1856,6 +1868,7 @@ function renderRecords() {
       return `<div class="hand-chip ${isLose ? "lose" : ""}">
         <span class="who"><span class="dot" style="width:6px;height:6px;background:${colorVar(id)}"></span>${esc(recName(r, id))}</span>
         <span class="hand">${h}</span>
+        ${nth[r.id][id] ? `<span class="nth">${nth[r.id][id]}試合目</span>` : ""}
         <span class="tag">${isLose ? "敗" : ""}</span>
         ${amt ? `<span class="tag" style="color:${amt > 0 ? "var(--good)" : "var(--bad)"}">${amt > 0 ? "+" : ""}${amt.toLocaleString()}円</span>` : ""}
       </div>`;
