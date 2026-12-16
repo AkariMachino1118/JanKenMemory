@@ -1845,16 +1845,17 @@ function renderRecords() {
     const on = box.querySelector("[data-editmode].on");
     if (on) pickedMode[on.dataset.rid] = on.dataset.editmode;
   });
-  // how many rounds each member had played up to and including this one, counted within the
-  // season / mode being listed (guest seats are shared by different people, so they get none)
-  const nth = {};
-  const played = {};
+  // each member's run of rounds without a loss, up to and including this one: counted like the
+  // 「最長連続負けなし」 title (rounds they took part in, within the season / mode listed;
+  // sitting one out doesn't end it). Guest seats are shared by different people, so they get none.
+  const safeAt = {};
+  const safeRun = {};
   recs.forEach((r) => {
-    nth[r.id] = {};
+    safeAt[r.id] = {};
+    if (!r.loserId) return;
     r.participantIds.forEach((id) => {
-      if (isGuest(id)) return;
-      played[id] = (played[id] || 0) + 1;
-      nth[r.id][id] = played[id];
+      safeRun[id] = id === r.loserId ? 0 : (safeRun[id] || 0) + 1;
+      if (!isGuest(id)) safeAt[r.id][id] = safeRun[id];
     });
   });
   const rowHtml = (r) => {
@@ -1868,7 +1869,7 @@ function renderRecords() {
       return `<div class="hand-chip ${isLose ? "lose" : ""}">
         <span class="who"><span class="dot" style="width:6px;height:6px;background:${colorVar(id)}"></span>${esc(recName(r, id))}</span>
         <span class="hand">${h}</span>
-        ${nth[r.id][id] ? `<span class="nth">${nth[r.id][id]}試合目</span>` : ""}
+        ${safeAt[r.id][id] ? `<span class="nth">🛡️${safeAt[r.id][id]}連続負けなし</span>` : ""}
         <span class="tag">${isLose ? "敗" : ""}</span>
         ${amt ? `<span class="tag" style="color:${amt > 0 ? "var(--good)" : "var(--bad)"}">${amt > 0 ? "+" : ""}${amt.toLocaleString()}円</span>` : ""}
       </div>`;
