@@ -2121,9 +2121,18 @@ const ACHS = [
     ["win3", "✌️", "波に乗る", "じゃんけんで3連勝する（1投ずつ数え、あいこは数えません。勝ち抜けも1勝）", true],
     ["win5", "🌊", "快進撃", "じゃんけんで5連勝する", true],
     ["win7", "⚔️", "無双", "じゃんけんで7連勝する", true],
+    ["win10", "🌠", "神の手", "じゃんけんで10連勝する", true],
     ["first-out", "🚀", "一抜け", "3人以上の対戦で、最初に勝負がついた投球で自分だけ抜ける（あいこは数えない）", true],
     ["escape", "😮‍💨", "土壇場の生還", "3人以上の対戦で、先に抜けた人がいる中、最後の決着まで残って負けを免れる", true],
     ["plus10", "💰", "貯金王", "通算の貯金が+10ptに届く"],
+  ]],
+  ["勝ちの記録", [
+    ["w25", "🌈", "強運", "負けなしで終えた対戦が通算25回"],
+    ["w50", "🌟", "勝利の女神", "負けなしで終えた対戦が通算50回"],
+    ["w100", "🏆", "百勝伝説", "負けなしで終えた対戦が通算100回"],
+    ["long5win", "🏅", "死闘を制す", "5投以上もつれた対戦で負けを免れる", true],
+    ["day3", "🎯", "大安吉日", "同じ日に3回、負けなしで対戦を終える", true],
+    ["plus20", "💎", "資産家", "通算の貯金が+20ptに届く"],
   ]],
   ["負けの記録", [
     ["l1", "🌱", "初黒星", "はじめて負ける"],
@@ -2188,6 +2197,7 @@ function computeAchievements() {
   const once = (key, id, date, cond) => { if (cond && !got[key]?.[id]) award(key, id, date); };
   const st = {};
   const dayLoss = {};
+  const dayWin = {};
   for (const r of records) {
     if (!r.loserId || !r.participantIds) continue;
     const date = r.dateISO;
@@ -2196,7 +2206,7 @@ function computeAchievements() {
     const amts = recordAmounts(r);
     const draws = ps.filter((p) => new Set(pitchThrowers(p).map(([, h]) => h)).size !== 2).length;
     for (const id of r.participantIds) {
-      const s = (st[id] ||= { games: 0, losses: 0, safeRun: 0, loseRun: 0, points: 0, paid: 0, received: 0, otoko: 0 });
+      const s = (st[id] ||= { games: 0, losses: 0, wins: 0, safeRun: 0, loseRun: 0, points: 0, paid: 0, received: 0, otoko: 0 });
       const lost = id === r.loserId;
       s.games++;
       if ([1, 10, 50, 100].includes(s.games)) award("g" + s.games, id, date);
@@ -2218,7 +2228,12 @@ function computeAchievements() {
         dayLoss[k] = (dayLoss[k] || 0) + 1;
         if (dayLoss[k] === 2) award("day2", id, date);
       } else {
-        s.safeRun++; s.loseRun = 0; s.points += 1;
+        s.wins++; s.safeRun++; s.loseRun = 0; s.points += 1;
+        if ([25, 50, 100].includes(s.wins)) award("w" + s.wins, id, date);
+        if (ps.length >= 5) award("long5win", id, date);
+        const k = `${date}|${id}`;
+        dayWin[k] = (dayWin[k] || 0) + 1;
+        if (dayWin[k] === 3) award("day3", id, date);
         if (r.mode === "男気モード") s.otokoRun = 0;
         if ([5, 10, 15].includes(s.safeRun)) award("safe" + s.safeRun, id, date);
         // went into the final face-off (someone had already got out) and wasn't the one who lost it
@@ -2226,6 +2241,7 @@ function computeAchievements() {
         if (n >= 3 && last && pitchThrowers(last).length < n && realHand(last.hands?.[id])) award("escape", id, date);
       }
       once("plus10", id, date, s.points >= 10);
+      once("plus20", id, date, s.points >= 20);
       once("minus10", id, date, s.points <= -10);
       const thrown = (r.pitches || []).map((p) => realHand(p.hands?.[id])).filter(Boolean);
       if (new Set(thrown).size === 3) award("all3", id, date);
@@ -2247,7 +2263,7 @@ function computeAchievements() {
       const s = st[id];
       if (!s || o === "draw") return;
       s.winRun = o === "won" ? (s.winRun || 0) + 1 : 0;
-      if ([3, 5, 7].includes(s.winRun)) award("win" + s.winRun, id, date);
+      if ([3, 5, 7, 10].includes(s.winRun)) award("win" + s.winRun, id, date);
     });
     const memo = memoKey(r.memo);
     if (memo) MEMO_ACHS.forEach(([key, word]) => { if (memo.includes(word)) award(key, r.loserId, date); });
