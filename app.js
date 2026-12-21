@@ -2127,12 +2127,9 @@ const ACHS = [
     ["plus10", "💰", "貯金王", "通算の貯金が+10ptに届く"],
   ]],
   ["勝ちの記録", [
-    ["w1", "⭐", "初白星", "はじめて負けなしで対戦を終える"],
-    ["w10", "🍀", "ツイてる", "負けなしで終えた対戦が通算10回"],
     ["w25", "🌈", "強運", "負けなしで終えた対戦が通算25回"],
     ["w50", "🌟", "勝利の女神", "負けなしで終えた対戦が通算50回"],
     ["w100", "🏆", "百勝伝説", "負けなしで終えた対戦が通算100回"],
-    ["revenge", "🦅", "雪辱", "3連敗以上したあと、負けなしで連敗を止める", true],
     ["long5win", "🏅", "死闘を制す", "5投以上もつれた対戦で負けを免れる", true],
     ["day3", "🎯", "大安吉日", "同じ日に3回、負けなしで対戦を終える", true],
     ["plus20", "💎", "資産家", "通算の貯金が+20ptに届く"],
@@ -2231,9 +2228,8 @@ function computeAchievements() {
         dayLoss[k] = (dayLoss[k] || 0) + 1;
         if (dayLoss[k] === 2) award("day2", id, date);
       } else {
-        if (s.loseRun >= 3) award("revenge", id, date);
         s.wins++; s.safeRun++; s.loseRun = 0; s.points += 1;
-        if ([1, 10, 25, 50, 100].includes(s.wins)) award("w" + s.wins, id, date);
+        if ([25, 50, 100].includes(s.wins)) award("w" + s.wins, id, date);
         if (ps.length >= 5) award("long5win", id, date);
         const k = `${date}|${id}`;
         dayWin[k] = (dayWin[k] || 0) + 1;
