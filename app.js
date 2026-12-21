@@ -1535,22 +1535,13 @@ function renderMonthly() {
 }
 
 // ---------- 貯金の推移 ----------
-let trendUnit = (() => { try { return localStorage.getItem("jankenTrendUnit"); } catch (e) { return null; } })() || "day";
-const TREND_UNITS = [["day", "日別", "日"], ["week", "週別", "週"], ["month", "月別", "か月"]];
 function trendBucket(iso) {
-  // which day / week (starting Monday) / month a round belongs to, and how to label it
-  const md = (dt) => `${dt.getMonth() + 1}/${dt.getDate()}`;
-  const dt = new Date(iso + "T00:00:00");
-  if (trendUnit === "month") return { key: iso.slice(0, 7), label: `${dt.getMonth() + 1}月` };
-  if (trendUnit === "week") {
-    dt.setDate(dt.getDate() - ((dt.getDay() + 6) % 7));
-    return { key: `${dt.getFullYear()}-${dt.getMonth()}-${dt.getDate()}`, label: `${md(dt)}週` };
-  }
-  return { key: iso, label: md(dt) };
+  // the day a round belongs to, and how to label it
+  return { key: iso, label: `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}` };
 }
 
 // The lines are drawn in from the left once per page load, the first time the chart is
-// actually on screen (it usually starts below the fold), and again whenever a period is picked.
+// actually on screen (it usually starts below the fold).
 const TREND_ANIM_MS = 1800;
 let trendPlayed = false, trendAnimUntil = 0;
 function trendOnScreen() {
@@ -1586,7 +1577,7 @@ function renderTrend(animate) {
       perRound[id].push(!r.participantIds.includes(id) ? prev : id === r.loserId ? prev - (n - 1) : prev + 1);
     });
   });
-  // one point per day / week / month: the standing at the end of that period
+  // one point per day: the standing at the end of that day
   const buckets = [];
   recs.forEach((r, i) => {
     const b = trendBucket(r.dateISO);
@@ -1608,16 +1599,14 @@ function renderTrend(animate) {
   const over = labels.length ? labels[labels.length - 1].y - (H - B) : 0;
   if (over > 0) labels.forEach((l) => { l.y -= over; });
   const ticks = [...new Set([lo, 0, hi])];
-  // period labels along the bottom: all of them when few, otherwise about six evenly spread
+  // day labels along the bottom: all of them when few, otherwise about six evenly spread
   const step = Math.ceil(N / 6);
   const marks = buckets.map((b, i) => ({ i: i + 1, label: b.label })).filter((m) => (N - m.i) % step === 0);
-  const unit = TREND_UNITS.find((u) => u[0] === trendUnit);
-  // after picking a period the lines are drawn in from the left (skipped for reduced motion)
+  // the lines are drawn in from the left (skipped for reduced motion)
   if (!trendPlayed && trendOnScreen()) animate = true;
   const grow = animate === true && !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const chips = TREND_UNITS.map(([val, label]) => `<button class="btn ghost small ${val === trendUnit ? "on" : ""}" data-trend-unit="${val}">${label}</button>`).join("");
-  el.innerHTML = `<div class="trend-head"><div class="trend-units">${chips}</div><span class="sec-note">${N}${unit[2]}分・${recs.length}戦</span></div>
-  <svg class="trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="貯金・借金の推移（${unit[1]}）">
+  el.innerHTML = `<div class="trend-head"><span class="sec-note">${N}日分・${recs.length}戦</span></div>
+  <svg class="trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="貯金・借金の推移（日別）">
     ${ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="${v === 0 ? "zero" : "grid"}"/>
       <text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" class="tick">${fmt(v)}</text>`).join("")}
     ${marks.map((m) => `<text x="${x(m.i)}" y="${H - 6}" text-anchor="${m.i === N ? "end" : "middle"}" class="tick">${m.label}</text>`).join("")}
@@ -1631,13 +1620,6 @@ function renderTrend(animate) {
     ${labels.map((l) => `<text x="${W - R + 8}" y="${l.y + 4}" class="name ${grow ? "late" : ""}">${esc(members[l.id].name)} ${fmt(series[l.id][N])}</text>`).join("")}
   </svg>`;
   if (grow) { trendPlayed = true; trendAnimUntil = Date.now() + TREND_ANIM_MS; }
-  el.querySelectorAll("[data-trend-unit]").forEach((b) => {
-    b.onclick = () => {
-      trendUnit = b.dataset.trendUnit;
-      try { localStorage.setItem("jankenTrendUnit", trendUnit); } catch (e) {}
-      renderTrend(true);
-    };
-  });
 }
 
 // ---------- おごりの内訳 ----------
